@@ -8,6 +8,8 @@ Output:
   site/downloads/all-survey-questions.docx, every question in the bank as a plain
   numbered list (A, B, C choices under multiple-choice questions, nothing under open
   ones) for Microsoft Forms "Quick import". The site links to it.
+  site/downloads/role-surveys/<role-id>.docx, the same plain list for one role's survey,
+  numbered 1, 2, 3 with no [Q##] prefix.
 Run again whenever surveys.json changes.
 
     python3 scripts/export_forms.py
@@ -90,8 +92,9 @@ def choices(q):
     return []
 
 
-def flat_lines(qs):
+def flat_lines(qs, prefix=True):
     """Plain lines for the Word list: "1. [Q01] Question", then "A. choice" lines.
+    With prefix=False the [Q##] tag is left off ("1. Question").
 
     A blank line separates questions. Open and number questions have no choices.
     Likert grids cannot be written as a flat list, so they get the scale as the
@@ -99,7 +102,7 @@ def flat_lines(qs):
     """
     lines = []
     for n, q in enumerate(qs, 1):
-        text = f"{n}. [{q['id']}] {q['text']}"
+        text = f"{n}. " + (f"[{q['id']}] " if prefix else "") + q["text"]
         if q.get("help"):
             text += f" {q['help']}"
         if q["type"] == "number":
@@ -218,6 +221,10 @@ then `A.`, `B.`, `C.` choices for multiple-choice questions and nothing under op
 choices with the statements underneath as `-` lines; set those up as a Likert question in Forms. It is generated
 along with the sheets above.
 
+`site/downloads/role-surveys/<role-id>.docx` has the same kind of list for each role's survey on its own, numbered
+1, 2, 3 with **no** `[Q##]` prefix. Because the tag is missing, answers from a form built from these files cannot be
+matched back to the question bank by `scripts/import_responses.py`; use the sheets above if you want that.
+
 ## Building a form in Microsoft Forms
 
 1. Go to forms.office.com and choose **New Form**. Use the title, description and thank-you message from the
@@ -286,7 +293,10 @@ def main():
     (OUT / "README.md").write_text(readme(roles))
     qs = ordered_questions()
     write_docx(DOWNLOADS / DOCX_NAME, flat_lines(qs))
+    for r in roles:
+        write_docx(DOWNLOADS / "role-surveys" / f"{r['id']}.docx", flat_lines(ordered_questions(r["id"]), prefix=False))
     print(f"wrote {len(roles)} survey sheets and README.md to {OUT.relative_to(ROOT)}/")
+    print(f"wrote {len(roles)} role question lists to site/downloads/role-surveys/")
     print(f"wrote {len(qs)} questions to {(DOWNLOADS / DOCX_NAME).relative_to(ROOT)}")
 
 

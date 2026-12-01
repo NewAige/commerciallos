@@ -35,6 +35,10 @@ then `A.`, `B.`, `C.` choices for multiple-choice questions and nothing under op
 choices with the statements underneath as `-` lines; set those up as a Likert question in Forms. It is generated
 along with the sheets above.
 
+`site/downloads/role-surveys/<role-id>.docx` has the same kind of list for each role's survey on its own, numbered
+1, 2, 3 with **no** `[Q##]` prefix. Because the tag is missing, answers from a form built from these files cannot be
+matched back to the question bank by `scripts/import_responses.py`; use the sheets above if you want that.
+
 ## Building a form in Microsoft Forms
 
 1. Go to forms.office.com and choose **New Form**. Use the title, description and thank-you message from the
