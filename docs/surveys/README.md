@@ -26,6 +26,15 @@ python3 scripts/export_forms.py
 python3 scripts/validate.py
 ```
 
+## All questions as one Word file
+
+`site/downloads/all-survey-questions.docx` (linked from the Surveys page as **Download all questions**) lists
+every question in the bank once, as a plain numbered list for Microsoft Forms **Quick import**: the question,
+then `A.`, `B.`, `C.` choices for multiple-choice questions and nothing under open ones. Each question keeps its
+`[Q##]` prefix. Rating and 0-10 questions list their scale points as choices. Likert grids list the scale as the
+choices with the statements underneath as `-` lines; set those up as a Likert question in Forms. It is generated
+along with the sheets above.
+
 ## Building a form in Microsoft Forms
 
 1. Go to forms.office.com and choose **New Form**. Use the title, description and thank-you message from the

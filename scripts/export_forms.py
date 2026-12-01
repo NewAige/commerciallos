@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """Write one Microsoft Forms build sheet per role from site/data/surveys.json.
 
-Output: docs/surveys/<role-id>.md, one per role. Each question title starts with its
-ID in brackets, e.g. "[Q07] ...", so answers exported from Forms can be matched back
-to the question bank. Run again whenever surveys.json changes.
+Output:
+  docs/surveys/<role-id>.md, one per role. Each question title starts with its
+  ID in brackets, e.g. "[Q07] ...", so answers exported from Forms can be matched back
+  to the question bank.
+  site/downloads/all-survey-questions.docx, every question in the bank as a plain
+  numbered list (A, B, C choices under multiple-choice questions, nothing under open
+  ones) for Microsoft Forms "Quick import". The site links to it.
+Run again whenever surveys.json changes.
 
     python3 scripts/export_forms.py
 """
-import json, pathlib
+import json, pathlib, zipfile
+from xml.sax.saxutils import escape
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SURVEYS = json.loads((ROOT / "site" / "data" / "surveys.json").read_text())
 OUT = ROOT / "docs" / "surveys"
+DOWNLOADS = ROOT / "site" / "downloads"
+DOCX_NAME = "all-survey-questions.docx"
 
 FORMS_TYPE = {
     "rating": "Rating (5 levels, Number symbol)",
@@ -60,10 +68,94 @@ def question_md(n, q):
     return "\n".join(lines) + "\n"
 
 
-def role_md(role):
-    qs = [q for q in SURVEYS["questions"] if role["id"] in q["roles"]]
+def ordered_questions(role_id=None):
+    """Questions in section order (stable inside a section), as the site shows them."""
     order = {s["id"]: i for i, s in enumerate(SURVEYS["sections"])}
-    qs.sort(key=lambda q: order[q["section"]])  # stable: keeps question order within a section
+    qs = [q for q in SURVEYS["questions"] if role_id is None or role_id in q["roles"]]
+    return sorted(qs, key=lambda q: order.get(q["section"], 999))
+
+
+def choices(q):
+    """The answer choices to list under a question, or [] for an open answer."""
+    t = q["type"]
+    if t in ("single", "multi", "rank"):
+        return list(q["options"])
+    if t in ("rating", "matrix"):
+        return list(SURVEYS["scales"][q["scale"]]["labels"])
+    if t == "nps":
+        sc = SURVEYS["scales"][q.get("scale", "zero10")]
+        labels = sc["labels"]
+        mid = [str(i) for i in range(sc["min"] + 1, sc["max"])]
+        return [labels[0]] + mid + [labels[-1]]
+    return []
+
+
+def flat_lines(qs):
+    """Plain lines for the Word list: "1. [Q01] Question", then "A. choice" lines.
+
+    A blank line separates questions. Open and number questions have no choices.
+    Likert grids cannot be written as a flat list, so they get the scale as the
+    lettered choices and the statements underneath as "- " lines.
+    """
+    lines = []
+    for n, q in enumerate(qs, 1):
+        text = f"{n}. [{q['id']}] {q['text']}"
+        if q.get("help"):
+            text += f" {q['help']}"
+        if q["type"] == "number":
+            text += f" Answer in {q['unit']}."
+        lines.append(text)
+        for i, c in enumerate(choices(q)):
+            lines.append(f"{chr(65 + i)}. {c}")
+        if q["type"] == "matrix":
+            lines += [f"- {r}" for r in q["rows"]]
+        lines.append("")
+    return lines[:-1]
+
+
+def write_docx(path, lines):
+    """A minimal .docx with one plain paragraph per line. Standard library only, and
+    the same input always gives the same bytes, so re-running leaves git clean."""
+    def para(t):
+        if not t:
+            return "<w:p/>"
+        return f'<w:p><w:r><w:t xml:space="preserve">{escape(t)}</w:t></w:r></w:p>'
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    parts = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+            '</Types>',
+        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            '</Relationships>',
+        "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            '</Relationships>',
+        "word/styles.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles {ns}>'
+            '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'
+            '<w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault>'
+            '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+            '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+            '</w:styles>',
+        "word/document.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {ns}><w:body>'
+            + "".join(para(t) for t in lines) + "</w:body></w:document>",
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, xml in parts.items():
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, xml)
+
+
+def role_md(role):
+    qs = ordered_questions(role["id"])
     group = next(g["label"] for g in SURVEYS["groups"] if g["id"] == role["group"])
     out = [
         f"# Staff questionnaire: {role['label']}",
@@ -116,6 +208,15 @@ These files are generated. To change a question, edit `site/data/surveys.json`, 
 python3 scripts/export_forms.py
 python3 scripts/validate.py
 ```
+
+## All questions as one Word file
+
+`site/downloads/all-survey-questions.docx` (linked from the Surveys page as **Download all questions**) lists
+every question in the bank once, as a plain numbered list for Microsoft Forms **Quick import**: the question,
+then `A.`, `B.`, `C.` choices for multiple-choice questions and nothing under open ones. Each question keeps its
+`[Q##]` prefix. Rating and 0-10 questions list their scale points as choices. Likert grids list the scale as the
+choices with the statements underneath as `-` lines; set those up as a Likert question in Forms. It is generated
+along with the sheets above.
 
 ## Building a form in Microsoft Forms
 
@@ -183,7 +284,10 @@ def main():
     for r in roles:
         (OUT / f"{r['id']}.md").write_text(role_md(r))
     (OUT / "README.md").write_text(readme(roles))
+    qs = ordered_questions()
+    write_docx(DOWNLOADS / DOCX_NAME, flat_lines(qs))
     print(f"wrote {len(roles)} survey sheets and README.md to {OUT.relative_to(ROOT)}/")
+    print(f"wrote {len(qs)} questions to {(DOWNLOADS / DOCX_NAME).relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
