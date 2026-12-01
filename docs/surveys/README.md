@@ -1,7 +1,7 @@
 # Staff questionnaires
 
 One survey per role, built from the shared question bank in `site/data/surveys.json`
-(46 questions). Every survey shares a common core (tenure, satisfaction, likelihood to recommend,
+(42 questions). Every survey shares a common core (tenure, satisfaction, likelihood to recommend,
 pain points, one thing to change, willingness to help) so answers can be compared across roles, plus questions
 specific to the role.
 
@@ -10,14 +10,14 @@ the answers. Loading the answers back into the site is optional (see the last se
 
 | Survey | Role ID | Questions | Minutes |
 | --- | --- | --- | --- |
-| [Credit Analysts](credit-analyst.md) | `credit-analyst` | 17 | 9 |
-| [Credit Review](credit-review.md) | `credit-review` | 15 | 9 |
-| [Credit Management](credit-mgmt.md) | `credit-mgmt` | 19 | 11 |
-| [Lending Officers](lending-officer.md) | `lending-officer` | 18 | 8 |
-| [Portfolio Managers](portfolio-mgr.md) | `portfolio-mgr` | 20 | 10 |
-| [Lending Management](lending-mgmt.md) | `lending-mgmt` | 19 | 12 |
-| [Commercial Lending Assistants](cla.md) | `cla` | 17 | 9 |
-| [Commercial Lending Assistant Management](cla-mgmt.md) | `cla-mgmt` | 17 | 8 |
+| [Credit Analysts](credit-analyst.md) | `credit-analyst` | 13 | 8 |
+| [Credit Review](credit-review.md) | `credit-review` | 11 | 8 |
+| [Credit Management](credit-mgmt.md) | `credit-mgmt` | 15 | 10 |
+| [Lending Officers](lending-officer.md) | `lending-officer` | 14 | 7 |
+| [Portfolio Managers](portfolio-mgr.md) | `portfolio-mgr` | 16 | 9 |
+| [Lending Management](lending-mgmt.md) | `lending-mgmt` | 15 | 11 |
+| [Commercial Lending Assistants](cla.md) | `cla` | 13 | 8 |
+| [Commercial Lending Assistant Management](cla-mgmt.md) | `cla-mgmt` | 13 | 7 |
 
 These files are generated. To change a question, edit `site/data/surveys.json`, then run:
 
