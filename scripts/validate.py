@@ -88,6 +88,13 @@ def check_surveys(sv, resp):
             if "min" in q and "max" in q and q["min"] > q["max"]: errors.append(f"surveys {i}: min above max")
     for r in roles:
         if not any(r in q.get("roles", []) for q in qs.values()): errors.append(f"surveys role {r}: has no questions")
+    # parked (kept out of the surveys for now) and retired (deleted) questions keep their IDs: never reused
+    held = [("parked", q.get("id")) for q in sv.get("parked", {}).get("questions", [])] + \
+           [("retired", q.get("id")) for q in sv.get("retired", {}).get("questions", [])]
+    for where, i in held:
+        if i in seen: errors.append(f"surveys {i}: listed in {where} and also in questions")
+    ids = [i for _, i in held]
+    for i in sorted({i for i in ids if ids.count(i) > 1}): errors.append(f"surveys {i}: listed twice in parked/retired")
     if resp is None: return
     rids = set()
     for x in resp.get("responses", []):

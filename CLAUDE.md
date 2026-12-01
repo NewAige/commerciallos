@@ -22,7 +22,7 @@ This repo is the working record for a commercial loan origination system (LOS) r
 
 ## Surveys
 
-The staff questionnaire lives in `site/data/surveys.json`: one question bank, each question tagged with the roles that get it. The site only displays the questions; Microsoft Forms collects the answers. After changing questions, run `python3 scripts/export_forms.py` to regenerate the build sheets in `docs/surveys/` (see its README). Never renumber or reuse a `Q##`: the `[Q##]` prefix in each Forms title is how answers are matched. Loading a Forms export with `scripts/import_responses.py` is optional.
+The staff questionnaire lives in `site/data/surveys.json`: one question bank, each question tagged with the roles that get it. The site only displays the questions; Microsoft Forms collects the answers. After changing questions, run `python3 scripts/export_forms.py` to regenerate the build sheets in `docs/surveys/` (see its README). Never renumber or reuse a `Q##`: the `[Q##]` prefix in each Forms title is how answers are matched. Each role's survey should stay at 15-20 questions. A question that is cut for length or saved for later moves to `parked` in `surveys.json` (with its reason), and one that was deleted after review is listed in `retired`; neither ID is ever reused. `scripts/validate.py` checks this. Loading a Forms export with `scripts/import_responses.py` is optional.
 
 ## Before committing
 
